@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Panel</title>
+<style>body { font: 15px/1.5 "Segoe UI", system-ui, sans-serif; color: #586675; background: #F4F6F9; margin: 0; padding: 28px; }</style>
+</head>
+<body>
+<p id="aviso">Cargando el panel…</p>
+<script>
+(async () => {
+  const avisar = (t) => { document.getElementById('aviso').textContent = t; };
+  const k = /(?:^#|&)k=([0-9a-f]{64})/.exec(location.hash);
+  if (!k) return avisar('Este enlace está incompleto. Abre el panel desde GHL.');
+  try {
+    const llave = await crypto.subtle.importKey('raw', Uint8Array.from(k[1].match(/../g), (x) => parseInt(x, 16)), 'AES-CBC', false, ['decrypt']);
+    const abrir = async (n) => {
+      const r = await fetch(n, { cache: 'no-cache' });
+      if (!r.ok) throw new Error(n + ' ' + r.status);
+      const b = new Uint8Array(await r.arrayBuffer());
+      const c = await crypto.subtle.decrypt({ name: 'AES-CBC', iv: b.slice(0, 16) }, llave, b.slice(16));
+      return new Response(new Blob([c]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    };
+    const datos = abrir('datos.bin').then(JSON.parse);
+    datos.catch(() => {});
+    const pagina = await abrir('pagina.bin');
+    window.vlfDatos = () => datos;
+    document.open(); document.write(pagina); document.close();
+  } catch (e) { avisar('No se pudo abrir el panel. Recarga la página; si sigue igual, avisa a quien lo administra.'); console.error(e); }
+})();
+</script>
+</body>
+</html>
